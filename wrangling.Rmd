@@ -1,0 +1,178 @@
+---
+title: "Data Wrangling or data munging"
+output: html_notebook
+---
+
+```{r page2-cleanup  setup, include=FALSE }
+
+# -------------------------------------------
+#  Import required libraries
+# -------------------------------------------
+
+library(tidyverse)
+library(dplyr)    # For data manipulation
+library(knitr)    # For nicely formatted tables
+library(janitor)
+library(lubridate) # date conversion
+```
+
+```{r }
+
+# -------------------------------------------
+#  Data Wrangling steps
+# -------------------------------------------
+# 1. Rename and reorganise column names
+# 2. Fix Data types
+# 3. Remove Duplicate records
+# 4. Remove invalid data
+# 5. Handle missing values
+# 6. Standardize text data
+# 7. Feature Engineering
+# 8. Validate and export
+
+
+# 1. Rename and reorganise column names
+
+df <- janitor::clean_names(df) # clean column names
+
+
+head(df)
+
+# 2. Fix Data types 
+
+#df <- df |> mutate(invoice_date = as.Date(invoice_date, format = "%d/%m/%Y %H:%M"))
+
+df$invoice_date <- as.character(df$invoice_date)
+df$invoice_date <- trimws(df$invoice_date)
+df$invoice_date <- dmy_hms(df$invoice_date)
+
+# glimpse(df)
+# head(df,15)
+
+
+# Function to calculate mode
+get_mode <- function(x) {
+  ux <- unique(x)
+  ux[which.max(tabulate(match(x, ux)))]
+}
+
+df_diamentions <- data.frame(
+  rows = numeric(),
+  cols = numeric(),
+  duplicate_rows = numeric(),
+  rows_after_cleaning =numeric()
+)
+
+# 3. Remove Duplicate records
+total_rows = nrow(df)
+duplicate_rows = sum(duplicated(df))
+df <- df[!duplicated(df), ]
+ 
+
+
+# 4. Remove invalid data
+# filter only price is greater , 0 price doesnot make any difference
+#df <- df |> filter(unit_price > 1)
+# as price range from 0.001 to 25000 , to scale it , converted it to log scale
+#df <- df |> mutate( price_log = log(df$price + 1))
+# take only positive quantity purchase
+df <- df |> filter(unit_price > 0)
+
+
+# 5. Handle missing values
+# remove blank customer ids
+df <- df |> filter(!is.na(customer_id))
+df <- df |> filter(!is.na(country))
+
+
+#6. Standardise text data
+# convert multiple columns to lowercase
+cols_to_lower <- c("customer_id", "country")
+df[cols_to_lower] <- lapply(df[cols_to_lower], tolower)
+
+
+df_diamentions <- rbind(
+  data.frame(
+    rows = total_rows,
+    cols = ncol(df),
+    duplicate_rows = duplicate_rows, 
+    rows_after_cleaning = nrow(df)
+  )
+)
+
+df_diamentions
+
+summary_table <- data.frame(
+  Column_Name = character(),
+  Data_Type = character(),
+  Duplicate_Before = numeric(),
+  Duplicate_After = numeric(),
+  Null_Count = numeric(),
+  Mean = character(),
+  Median = character(),
+  Mode = character(),
+  stringsAsFactors = FALSE
+)
+
+# Loop through each column
+for (col in names(df)) {
+  
+  column_data <- df[[col]]
+  
+  # Data type
+  dtype <- class(column_data)
+  
+  # Duplicate count BEFORE removing duplicates
+  #dup_before <- sum(duplicated(column_data))
+  
+  # Remove duplicates
+  #col_no_dup <- column_data[!duplicated(column_data)]
+  
+  # Duplicate count AFTER removing duplicates
+  #dup_after <- sum(duplicated(col_no_dup))
+  
+  # Null / NA count
+  null_count <- sum(is.na(column_data))
+  
+  # Initialize stats
+  mean_val <- ""
+  median_val <- ""
+  mode_val <- ""
+  
+  # If numeric, calculate statistics
+  if (is.numeric(column_data)) {
+    mean_val <- round(mean(column_data, na.rm = TRUE), 3)
+    median_val <- round(median(column_data, na.rm = TRUE), 3)
+    mode_val <- round(get_mode(column_data[!is.na(column_data)]), 3)
+  }
+  
+  # Add row to summary table
+  summary_table <- rbind(summary_table, data.frame(
+    Column_Name = col,
+    Data_Type = dtype,
+    #Duplicate_Before = dup_before,
+    #Duplicate_After = dup_after,
+    Null_Count = null_count,
+    Mean = mean_val,
+    Median = median_val,
+    Mode = mode_val,
+    stringsAsFactors = FALSE
+  ))
+}
+
+# Display the final table
+summary_table
+
+
+# 7. Feature Engineering
+#•	TotalPrice: Quantity × UnitPrice
+#•	InvoiceYearMonth: Extract month & year for trend analysis
+df <- df |> mutate(total_price = unit_price*quantity , 
+                   invoice_month = df$month <- format(df$invoice_date, "%m"))
+
+
+#8. export dataset
+# Export the dataframe 'df' to a CSV file
+write_csv(df, "data/cleaned_data_export.csv")
+
+```

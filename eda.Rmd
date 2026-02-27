@@ -1,0 +1,179 @@
+---
+title: "Exploratory Data Analysis (EDA)"
+output: html_notebook
+---
+```{r message=FALSE}
+library(ggplot2)
+library(gridExtra)
+```
+
+<b>A. Univariate Analysis<br></b>
+•	Distribution of Quantity, UnitPrice, TotalPrice (histograms, boxplots)<br>
+•	Top countries by sales<br>
+•	Top products by revenue or quantity<br>
+
+
+<b>Summary Statistics</b><br>
+Considering only positive quantity, price and total_price.
+This gives mean, median, min, max, etc.<br>
+
+```{r}
+positive_df <- df |> filter(unit_price > 0 )
+positive_df <- df |> filter(quantity > 0 )
+
+
+summary(positive_df$quantity)
+summary(positive_df$unit_price)
+summary(positive_df$total_price)
+
+```
+<b>Quantity Distribution shape:</b><br>
+
+```{r}
+par(mfrow = c(1, 3))  
+quantity_max = max(positive_df$quantity)
+unit_price_max = max(positive_df$unit_price)
+total_price = max(positive_df$total_price)
+quantity_max
+
+hist(positive_df$quantity,
+     main = "Distribution of Quantity",
+     xlab = "Quantity",
+     col = "skyblue",
+     breaks = 5,
+     xlim = c(0, quantity_max))
+
+
+hist(positive_df$unit_price,
+     main = "Distribution of Unit Price",
+     xlab = "Unit Price",
+     col = "lightgreen",
+     breaks = 5,
+     xlim = c(0, unit_price_max))
+
+hist(positive_df$total_price,
+     main = "Distribution of Total Price",
+     xlab = "Total Price",
+     col = "orange",
+     breaks = 5,
+     xlim = c(0, total_price))
+
+
+#Boxplot (Outlier Detection)
+boxplot(positive_df$quantity, main="Boxplot - Quantity" ,xlim = c(0, quantity_max))
+boxplot(positive_df$unit_price, main="Boxplot - UnitPrice", xlim = c(0, unit_price_max))
+boxplot(positive_df$total_price, main="Boxplot - TotalPrice", xlim = c(0, total_price))
+
+
+
+# Density Plot (Better Visual)
+plot(density(positive_df$quantity, na.rm = TRUE),
+     main = "Density Plot - Quantity" ,xlim = c(0, quantity_max))
+
+plot(density(positive_df$unit_price, na.rm = TRUE),
+     main = "Density Plot - UnitPrice" , xlim = c(0, unit_price_max))
+
+plot(density(positive_df$total_price, na.rm = TRUE),
+     main = "Density Plot - TotalPrice" , xlim = c(0, total_price))
+
+
+#Using ggplot2
+p1 <- ggplot(positive_df, aes(x = quantity)) +
+  geom_histogram(fill = "skyblue", bins = 50) +
+  coord_cartesian(,xlim = c(0, quantity_max)) +
+  theme_minimal()
+
+p2 <- ggplot(positive_df, aes(x = unit_price)) +
+  geom_histogram(fill = "lightgreen", bins = 50) +
+  coord_cartesian(xlim = c(0, unit_price_max)) +
+  theme_minimal()
+
+p3 <- ggplot(positive_df, aes(x = total_price)) +
+  geom_histogram(fill = "orange", bins = 50) +
+  coord_cartesian(xlim = c(0, total_price)) +
+  theme_minimal()
+
+grid.arrange(p1, p2, p3, ncol = 3, top = "Distribution of Quantity, Unit Price, and Total Price")
+
+```
+```{r}
+
+p1 <- ggplot(positive_df, aes(x = quantity, y = total_price)) +
+  geom_point(color = "blue", alpha = 0.6) +   # points with some transparency
+  geom_smooth(method = "lm", color = "red") + # regression line
+  labs(title = "Scatter Plot: Quantity vs TotalPrice",
+       x = "Quantity",
+       y = "Total Price") +
+  theme_minimal()
+
+p2 <- ggplot(positive_df, aes(x = unit_price, y = total_price, color = unit_price)) +
+  geom_point(alpha = 0.6) +
+  scale_color_gradient(low = "green", high = "red") +
+  labs(title = "UnitPrice vs TotalPrice Colored by UnitPrice",
+       x = "Quantity",
+       y = "Total Price") +
+  theme_minimal()
+
+p3 <- ggplot(positive_df, aes(x = unit_price, y = total_price)) +
+  geom_point(color = "blue", alpha = 0.6) +
+  scale_x_log10() +
+  scale_y_log10() +
+  geom_smooth(method = "lm", color = "red") +
+  labs(title = "Log-Log Scatter Plot: Quantity vs TotalPrice") +
+  theme_minimal()
+#grid.arrange(p1, p2, p3, ncol = 3, top = "Scatter diagram of Quantity, Unit Price, and Total Price")
+
+p1
+p2
+p3
+
+```
+
+
+```{r}
+
+# Prepare data (optional: remove negative/zero values)
+retail_clean <- positive_df %>%
+  filter(quantity > 0, unit_price > 0, total_price > 0)
+
+# Scatter 1: Quantity vs TotalPrice
+p1 <- ggplot(retail_clean, aes(x = quantity, y = total_price)) +
+  geom_point(color = "blue", alpha = 0.5) +
+  scale_y_log10() +           # log scale for TotalPrice
+  labs(title = "Quantity vs TotalPrice",
+       x = "Quantity",
+       y = "Total Price (log)") +
+  theme_minimal()
+
+# Scatter 2: UnitPrice vs TotalPrice
+p2 <- ggplot(retail_clean, aes(x = unit_price, y = total_price)) +
+  geom_point(color = "darkgreen", alpha = 0.5) +
+  scale_y_log10() +
+  labs(title = "UnitPrice vs TotalPrice",
+       x = "Unit Price",
+       y = "Total Price (log)") +
+  theme_minimal()
+
+# Scatter 3: Transaction Index vs TotalPrice
+p3 <- ggplot(retail_clean, aes(x = 1:nrow(retail_clean), y = total_price)) +
+  geom_point(color = "orange", alpha = 0.5) +
+  scale_y_log10() +
+  labs(title = "Transactions vs TotalPrice",
+       x = "Transaction Index",
+       y = "Total Price (log)") +
+  theme_minimal()
+# 
+# # Combine all 3 plots side by side
+# combined_plot <- p1 + p2 + p3 + 
+#   plot_annotation(title = "Scatter Plots for Retail Prices",
+#                   subtitle = "Showing Quantity, UnitPrice, and TotalPrice Relationships",
+#                   theme = theme(plot.title = element_text(size = 16, face = "bold"),
+#                                 plot.subtitle = element_text(size = 12)))
+# 
+# # Display
+# combined_plot
+
+p1
+p2
+p3
+```

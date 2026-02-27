@@ -1,0 +1,24 @@
+---
+title: "Data loading"
+format: html
+---
+
+
+
+
+```{r message=FALSE}
+library(tidyverse)
+
+```
+
+
+
+```{r message=FALSE}
+
+df <-  read_csv("data/OnlineRetail.csv")
+head(df,5)
+glimpse(df)
+dim(df)
+str(df)
+names(df)
+```
